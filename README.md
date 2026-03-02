@@ -46,7 +46,7 @@ You can also login with:
 
 1. Clone the repository
 ```bash
-git clone https://github.com/yourusername/transcendence_mock.git
+git clone https://github.com/dangerdrive/transcendence_mock.git
 cd transcendence_mock
 ```
 
@@ -73,7 +73,7 @@ http://localhost:8000
 git add .
 git commit -m "Initial commit: Mock banking application"
 git branch -M main
-git remote add origin https://github.com/yourusername/transcendence_mock.git
+git remote add origin https://github.com/dangerdrive/transcendence_mock.git
 git push -u origin main
 ```
 
@@ -85,7 +85,7 @@ git push -u origin main
 
 4. Access your app at:
 ```
-https://yourusername.github.io/transcendence_mock/
+https://dangerdrive.github.io/transcendence_mock/
 ```
 
 ## Mock Data

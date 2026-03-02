@@ -222,113 +222,74 @@ const DashboardView = {
 
         const loadData = async () => {
             try {
-                // Check for mock data first
-                const mockDataStr = localStorage.getItem('mockData');
-                let mockData = null;
+                // Load dashboard data from API
+                const dashboardData = await api.getDashboard().catch(err => {
+                    console.error('Failed to load dashboard:', err);
+                    return null;
+                });
 
-                if (mockDataStr) {
-                    try {
-                        mockData = JSON.parse(mockDataStr);
-                        console.log('Using mock data:', mockData);
-                    } catch (e) {
-                        console.error('Failed to parse mock data:', e);
-                    }
+                if (!dashboardData) {
+                    console.error('No dashboard data available');
+                    return;
                 }
 
                 // Load balance
                 const balanceEl = document.getElementById('balance-amount');
-                if (mockData && mockData.balance !== undefined) {
-                    balanceEl.textContent = parseFloat(mockData.balance).toFixed(2);
+                if (dashboardData.balance !== undefined) {
+                    balanceEl.textContent = parseFloat(dashboardData.balance).toFixed(2);
                 } else {
-                    const profile = await api.getProfile(user.id).catch(err => {
-                        console.error('Failed to load profile:', err);
-                        return null;
-                    });
-
-                    if (profile && profile.balance !== undefined && profile.balance !== null) {
-                        balanceEl.textContent = parseFloat(profile.balance).toFixed(2);
-                    } else {
-                        balanceEl.textContent = "0.00";
-                    }
+                    balanceEl.textContent = "0.00";
                 }
+
+                // Update income/expense display
+                const totalIncome = dashboardData.income || 0;
+                const totalExpense = dashboardData.expenses || 0;
+                document.getElementById('income-amount').textContent = `+R$ ${totalIncome.toFixed(2)}`;
+                document.getElementById('expense-amount').textContent = `-R$ ${totalExpense.toFixed(2)}`;
 
                 // Load transactions
-                let txData = null;
-                if (mockData && mockData.transactions) {
-                    txData = { data: mockData.transactions };
-                } else {
-                    txData = await api.getTransactions().catch(err => {
-                        console.error('Failed to load transactions:', err);
-                        return null;
-                    });
-                }
-
                 const txList = document.getElementById('transactions-list');
-                if (txData && Array.isArray(txData.data)) {
-                    if (txData.data.length === 0) {
-                        txList.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 2rem; color: var(--text-secondary);">No recent transactions.</td></tr>';
-                    } else {
-                        // Calculate income and expenses
-                        let totalIncome = mockData && mockData.income !== undefined ? mockData.income : 0;
-                        let totalExpense = mockData && mockData.expenses !== undefined ? mockData.expenses : 0;
+                const transactions = dashboardData.transactions || [];
 
-                        // If not using mock income/expenses, calculate from transactions
-                        if (!mockData || mockData.income === undefined) {
-                            totalIncome = 0;
-                            totalExpense = 0;
-                            txData.data.forEach(tx => {
-                                const amount = parseFloat(tx.amount) || 0;
-                                if (amount > 0) {
-                                    totalIncome += amount;
-                                } else {
-                                    totalExpense += Math.abs(amount);
-                                }
-                            });
-                        }
-
-                        // Update income/expense display
-                        document.getElementById('income-amount').textContent = `+R$ ${totalIncome.toFixed(2)}`;
-                        document.getElementById('expense-amount').textContent = `-R$ ${totalExpense.toFixed(2)}`;
-
-                        txList.innerHTML = txData.data.map(tx => {
-                            const amount = parseFloat(tx.amount) || 0;
-                            const isIncome = amount > 0;
-                            const amountClass = isIncome ? 'amount-income' : 'amount-expense';
-                            const iconClass = isIncome ? 'income' : 'expense';
-                            const status = tx.status || 'completed';
-
-                            const statusIcon = status === 'completed'
-                                ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>'
-                                : status === 'pending'
-                                ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>'
-                                : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>';
-
-                            const iconSvg = isIncome
-                                ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="7 17 17 7"></polyline><polyline points="17 17 17 7 7 7"></polyline></svg>'
-                                : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 7 7 17"></polyline><polyline points="7 7 7 17 17 17"></polyline></svg>';
-
-                            return `
-                                <tr>
-                                    <td>${new Date(tx.created_at || Date.now()).toLocaleDateString('en-CA')}</td>
-                                    <td>
-                                        <div class="transaction-desc">
-                                            <span class="transaction-icon ${iconClass}">${iconSvg}</span>
-                                            <span>${tx.recipient_email ? (isIncome ? 'From: ' : 'To: ') + tx.recipient_email : 'Transfer'}</span>
-                                        </div>
-                                    </td>
-                                    <td class="${amountClass}">${isIncome ? '+' : '-'}R$ ${Math.abs(amount).toFixed(2)}</td>
-                                    <td>
-                                        <span class="status-badge ${status}">
-                                            ${statusIcon}
-                                            ${status.charAt(0).toUpperCase() + status.slice(1)}
-                                        </span>
-                                    </td>
-                                </tr>
-                            `;
-                        }).join('');
-                    }
+                if (transactions.length === 0) {
+                    txList.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 2rem; color: var(--text-secondary);">No recent transactions.</td></tr>';
                 } else {
-                    txList.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 2rem; color: var(--text-secondary);">Unable to load transactions.</td></tr>';
+                    txList.innerHTML = transactions.map(tx => {
+                        const amount = parseFloat(tx.amount) || 0;
+                        const isIncome = amount > 0;
+                        const amountClass = isIncome ? 'amount-income' : 'amount-expense';
+                        const iconClass = isIncome ? 'income' : 'expense';
+                        const status = tx.status || 'completed';
+
+                        const statusIcon = status === 'completed'
+                            ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>'
+                            : status === 'pending'
+                            ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>'
+                            : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>';
+
+                        const iconSvg = isIncome
+                            ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="7 17 17 7"></polyline><polyline points="17 17 17 7 7 7"></polyline></svg>'
+                            : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 7 7 17"></polyline><polyline points="7 7 7 17 17 17"></polyline></svg>';
+
+                        return `
+                            <tr>
+                                <td>${new Date(tx.created_at || Date.now()).toLocaleDateString('en-CA')}</td>
+                                <td>
+                                    <div class="transaction-desc">
+                                        <span class="transaction-icon ${iconClass}">${iconSvg}</span>
+                                        <span>${tx.recipient_email ? (isIncome ? 'From: ' : 'To: ') + tx.recipient_email : 'Transfer'}</span>
+                                    </div>
+                                </td>
+                                <td class="${amountClass}">${isIncome ? '+' : '-'}R$ ${Math.abs(amount).toFixed(2)}</td>
+                                <td>
+                                    <span class="status-badge ${status}">
+                                        ${statusIcon}
+                                        ${status.charAt(0).toUpperCase() + status.slice(1)}
+                                    </span>
+                                </td>
+                            </tr>
+                        `;
+                    }).join('');
                 }
 
             } catch (err) {
