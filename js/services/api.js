@@ -190,8 +190,7 @@ const api = {
     },
 
     logout: () => {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
+        // Mock logout - redirects to login but keeps auth data for easy re-login
         window.location.hash = '/login';
     },
 

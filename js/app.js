@@ -97,14 +97,7 @@ const router = async () => {
     const content = document.getElementById('app');
     let request = location.hash.slice(1).toLowerCase() || '/';
 
-    if (request === '') request = '/';
-
-    // Redirect to dashboard if trying to access login/register while authenticated
-    const isAuthenticated = localStorage.getItem('token');
-    if (isAuthenticated && (request === '/' || request === '/login' || request === '/register')) {
-        request = '/dashboard';
-        window.location.hash = '#/dashboard';
-    }
+    if (request === '') request = '/dashboard';
 
     const view = routes[request];
 
